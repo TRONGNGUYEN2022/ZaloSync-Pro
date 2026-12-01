@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZaloSync Pro AIO v1.4 Hardened — Bảo mật NTFS, Tự chọn Google Drive & VSS 30 Phút</title>
+  <meta name="description" content="Công cụ PowerShell + Web UI cục bộ v1.4 Hardened (CSRF Token 256-bit, khóa icacls, chống Command Injection) giúp tự chọn Google Drive, dời ZaloPC bằng Junction, đồng bộ VSS 30 phút và khôi phục 1-Click.">
+  <style>
+    :root {
+      --bg: #0b1120; --bg-soft: #111827; --card: #1e293b; --border: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
+      --green: #22c55e; --amber: #f59e0b; --purple: #a855f7; --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #0c4a6e38, transparent 42%),
+                  radial-gradient(circle at 85% 10%, #16653430, transparent 38%),
+                  var(--bg);
+      color: var(--text); line-height: 1.6; min-height: 100vh;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+    nav {
+      position: sticky; top: 0; z-index: 50; backdrop-filter: blur(12px);
+      background: rgba(11, 17, 32, 0.82); border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 62px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #fff; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--green));
+      display: grid; place-items: center; font-size: 18px;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+    .nav-links { display: flex; gap: 20px; font-size: 14px; font-weight: 600; }
+    .nav-links a { color: var(--muted); transition: color .15s; }
+    .nav-links a:hover { color: #fff; text-decoration: none; }
+
+    .hero { padding: 54px 0 36px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      background: rgba(34, 197, 94, 0.14); color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.4); margin-bottom: 18px;
+    }
+    .hero h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 800; line-height: 1.2; letter-spacing: -0.5px; margin-bottom: 14px; }
+    .hero h1 span { background: linear-gradient(90deg, #38bdf8, #4ade80); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p.lead { max-width: 770px; margin: 0 auto 28px; color: var(--muted); font-size: 16px; }
+
+    .cmd-card {
+      max-width: 960px; margin: 0 auto; text-align: left;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .cmd-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .cmd-label { font-size: 13px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .mode-switch { display: flex; gap: 6px; }
+    .mode-btn { background: #0f172a; color: var(--muted); border: 1px solid var(--border); padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .mode-btn.active { background: rgba(56, 189, 248, 0.18); color: var(--accent); border-color: var(--accent); }
+
+    .cmd-box { display: flex; align-items: stretch; gap: 10px; background: #020617; border: 1px solid #1e293b; border-radius: 10px; padding: 12px 14px; }
+    .cmd-code { flex: 1; min-width: 0; font-family: Consolas, 'Cascadia Code', monospace; font-size: 13.6px; color: #7dd3fc; overflow-x: auto; white-space: nowrap; display: flex; align-items: center; padding: 4px 0; user-select: all; }
+    .cmd-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+    .btn {
+      border: none; border-radius: 9px; padding: 10px 15px; font-weight: 700; font-size: 13.6px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: .15s; white-space: nowrap; text-decoration: none;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-amber { background: #f59e0b22; color: #fbbf24; border: 1px solid #f59e0b55; }
+    .btn-copied { background: #16a34a !important; color: #fff !important; }
+    .btn-ghost { background: #334155; color: #f8fafc; }
+    .btn:hover { filter: brightness(1.08); text-decoration: none; }
+
+    .cmd-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .cmd-foot strong { color: #fbbf24; }
+    .foot-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .bat-tip { margin-top: 10px; padding: 11px 14px; border-radius: 9px; background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.25); font-size: 12.8px; color: #cbd5e1; }
+    .bat-tip strong { color: #4ade80; }
+
+    section { padding: 40px 0; }
+    .sec-title { font-size: 24px; font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+    .sec-sub { color: var(--muted); font-size: 14.5px; margin-bottom: 24px; }
+    .grid-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .f-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; transition: border-color .2s, transform .2s; }
+    .f-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .f-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; margin-bottom: 12px; background: #0f172a; border: 1px solid var(--border); }
+    .f-card h3 { font-size: 16.5px; margin-bottom: 6px; color: #fff; }
+    .f-card p { font-size: 13.8px; color: var(--muted); }
+    code { font-family: Consolas, monospace; font-size: 0.9em; background: #0f172a; color: #bae6fd; padding: 2px 6px; border-radius: 5px; }
+
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .step { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .step-num { display: inline-flex; width: 28px; height: 28px; border-radius: 8px; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.4); margin-bottom: 10px; }
+    .step h4 { font-size: 15px; margin-bottom: 6px; color: #f8fafc; }
+    .step p { font-size: 13.5px; color: var(--muted); }
+
+    .tab-list { display: flex; flex-direction: column; gap: 10px; }
+    .tab-row { display: flex; gap: 14px; align-items: flex-start; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
+    .tab-badge { flex-shrink: 0; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 7px; background: rgba(56, 189, 248, 0.15); color: var(--accent); min-width: 72px; text-align: center; }
+    .tab-badge.purple { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+    .tab-row h4 { font-size: 15px; margin-bottom: 3px; color: #fff; }
+    .tab-row p { font-size: 13.5px; color: var(--muted); }
+
+    .callout { background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.35); border-left: 4px solid var(--green); border-radius: 12px; padding: 16px 20px; margin-top: 10px; }
+    .callout h4 { color: #4ade80; font-size: 15px; margin-bottom: 6px; }
+    .callout ul { padding-left: 18px; font-size: 13.5px; color: #cbd5e1; }
+    .callout li { margin-bottom: 5px; }
+
+    footer { border-top: 1px solid var(--border); padding: 28px 0 40px; text-align: center; font-size: 13.5px; color: var(--muted); margin-top: 24px; }
+
+    @media (max-width: 860px) {
+      .nav-links { display: none; }
+      .cmd-box { flex-direction: column; }
+      .cmd-actions { width: 100%; }
+      .cmd-actions .btn { flex: 1; }
+      .tab-row { flex-direction: column; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="container nav-inner">
+    <div class="brand">
+      <div class="brand-icon">🛡️</div>
+      <span>ZaloSync Pro AIO</span>
+    </div>
+    <div class="nav-links">
+      <a href="#features">Tính năng</a>
+      <a href="#quickstart">Cách chạy</a>
+      <a href="#tabs">Hướng dẫn 5 Tab</a>
+      <a href="#security">Kiến trúc bảo mật</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container">
+    <div class="pill">🛡️ Phiên bản v1.4 Hardened • CSRF Token 256-bit • Khóa NTFS icacls • VSS 30 Phút</div>
+    <h1>Giải phóng ổ C: &amp; Đồng bộ Zalo lên <span>Google Drive cá nhân an toàn</span></h1>
+    <p class="lead">
+      Tải ứng dụng <code>ZaloSync_Launcher.exe</code> (~20 KB, chạy ẩn không cửa sổ đen) để mở bảng điều khiển Web tại <code>localhost:18950</code>.
+      Tự chọn Gmail cá nhân, xem dung lượng Drive trực tiếp, dời <code>ZaloPC</code> bằng Junction, đồng bộ sống <strong>VSS</strong> mỗi 30 phút và tự dọn <code>_Versions</code> sau 7 ngày.
+    </p>
+
+    <div class="cmd-card">
+      <div class="cmd-top">
+        <div class="cmd-label">
+          <span class="dot"></span>
+          Khởi chạy 1-Click (Tải Launcher .exe từ GitHub Releases, dự phòng .bat hoặc dán lệnh PowerShell)
+        </div>
+        <div class="mode-switch">
+          <button class="mode-btn active" id="mode-std" onclick="setCmdMode('std')">Chuẩn (Win 10/11)</button>
+          <button class="mode-btn" id="mode-tls" onclick="setCmdMode('tls')">Dự phòng (Bật TLS 1.2)</button>
+        </div>
+      </div>
+
+      <div class="cmd-box">
+        <div class="cmd-code" id="cmd-text">irm https://trongnguyen2022.github.io/ZaloSync-Pro/ZaloSync_AIO.ps1 | iex</div>
+        <div class="cmd-actions">
+          <button class="btn btn-primary" id="btn-copy" onclick="copyCommand()">📋 Copy lệnh</button>
+          <a class="btn btn-green" id="btn-dl-exe" href="https://github.com/trongnguyen2022/ZaloSync-Pro/releases/latest/download/ZaloSync_Launcher.exe">⚡ Tải Launcher (.exe)</a>
+          <a class="btn btn-amber" id="btn-dl-bat" href="./ZaloSync_Launcher.bat" download="ZaloSync_Launcher.bat">📄 Dự phòng (.bat)</a>
+        </div>
+      </div>
+
+      <div class="bat-tip">
+        <strong>Khuyên dùng cho người mới:</strong> Bấm <strong>Tải Launcher (.exe)</strong> rồi nhấp đúp để chạy ngay (tự xin quyền Admin, khóa quyền thư mục hệ thống rồi mở thẳng giao diện web). Nếu trình duyệt chặn tải <code>.exe</code>, hãy dùng nút <strong>Dự phòng (.bat)</strong> bên cạnh. Khi SmartScreen hiện bảng xanh lần đầu, chọn <em>More info → Run anyway</em>.
+      </div>
+
+      <div class="cmd-foot">
+        <span>⚠ Nếu chạy bằng lệnh PowerShell, nhớ mở <strong>Windows PowerShell (Admin)</strong> để hỗ trợ chụp VSS &amp; khóa quyền <code>icacls</code>.</span>
+        <div class="foot-links">
+          <a class="btn btn-ghost" id="btn-releases" href="https://github.com/trongnguyen2022/ZaloSync-Pro/releases" target="_blank" rel="noopener" style="padding:7px 12px; font-size:12.8px;">
+            📦 Trang Releases
+          </a>
+          <a class="btn btn-ghost" id="btn-dl-ps1" href="./ZaloSync_AIO.ps1" download="ZaloSync_AIO.ps1" style="padding:7px 12px; font-size:12.8px;">
+            ⬇ Tải mã nguồn .ps1
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <section id="features">
+    <h2 class="sec-title">✨ 6 ưu điểm nổi bật của ZaloSync Pro v1.4 Hardened</h2>
+    <p class="sec-sub">Kết hợp tự động hóa mượt mà cho người dùng cuối cùng lớp bảo vệ chống xâm nhập cục bộ chặt chẽ.</p>
+
+    <div class="grid-features">
+      <div class="f-card">
+        <div class="f-icon">🛡️</div>
+        <h3>Gia cố bảo mật 4 lớp (Hardened)</h3>
+        <p>Xác thực mọi API bằng <strong>CSRF Token 256-bit</strong>, kiểm duyệt đầu vào chống Command Injection, khóa cứng quyền NTFS thư mục cấu hình bằng <code>icacls</code> và tự tắt Web UI sau 20 phút nhàn rỗi.</p>
+      </div>
+
+      <div class="f-card">
+        <div class="f-icon">🔐</div>
+        <h3>Tự chọn Gmail &amp; Quản lý Google Drive</h3>
+        <p>Hiển thị rõ <strong>địa chỉ Gmail &amp; thanh dung lượng trống</strong>, hỗ trợ Copy link đăng nhập đa Profile Chrome, chọn quyền <code>drive</code> hoặc <code>drive.file</code> và duyệt chọn thư mục trực quan.</p>
+      </div>
+
+      <div class="f-card">
+        <div class="f-icon">🚚</div>
+        <h3>Dời ZaloPC an toàn bằng Junction</h3>
+        <p>Tự đóng <code>Zalo.exe</code>, chép dữ liệu sang phân vùng NTFS rộng bằng <code>robocopy</code>, giữ lại thư mục dự phòng <code>_bak</code> và tạo Junction trực tiếp bằng PowerShell (không gọi <code>cmd.exe</code>).</p>
+      </div>
+
+      <div class="f-card">
+        <div class="f-icon">📸</div>
+        <h3>Chụp sống VSS mỗi 30 phút</h3>
+        <p>Dùng <strong>Volume Shadow Copy</strong> chụp nguyên trạng ổ đĩa trong 1–2 giây. Đồng bộ lên Google Drive ngay khi bạn đang nhắn tin mà không bị khóa file hay lệch database.</p>
+      </div>
+
+      <div class="f-card">
+        <div class="f-icon">🧹</div>
+        <h3>Lọc rác Cache &amp; Tự dọn _Versions 7 ngày</h3>
+        <p>Bỏ qua toàn bộ <code>Cache</code>, <code>GPUCache</code>, <code>Code Cache</code>, <code>logs</code>... Cất file cũ vào <code>_Versions</code> và tự động xóa vĩnh viễn các bản quá <strong>7 ngày</strong> để không đầy bộ nhớ Drive.</p>
+      </div>
+
+      <div class="f-card">
+        <div class="f-icon">📥</div>
+        <h3>Khôi phục 1-Click về máy mới</h3>
+        <p>Duyệt chọn thư mục backup ngay trên Drive, kéo trực tiếp dữ liệu sang phân vùng NTFS trống nhiều rồi tự gắn Junction. Hỗ trợ tải tiếp (Resume) nếu rớt mạng.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart">
+    <h2 class="sec-title">⚡ Khởi chạy nhanh trong 30 giây</h2>
+    <p class="sec-sub">Chọn 1 trong 3 cách: tải Launcher <code>.exe</code>, dùng bản dự phòng <code>.bat</code> hoặc chạy lệnh PowerShell.</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h4>Chọn cách khởi chạy</h4>
+        <p>Bấm <strong>Tải Launcher (.exe)</strong> để chạy như phần mềm Windows bình thường, hoặc dùng <strong>Dự phòng (.bat)</strong> / <strong>Copy lệnh</strong>.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h4>Cấp quyền Administrator</h4>
+        <p>Với <code>.exe</code> hoặc <code>.bat</code>, bấm <strong>Yes</strong> ở hộp thoại UAC. Với lệnh, nhấn <code>Win + X</code> chọn <strong>PowerShell (Admin)</strong>.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h4>Đăng nhập Drive cá nhân</h4>
+        <p>Vào <strong>Tab 2</strong>, tải <code>rclone.exe</code> và đăng nhập tài khoản Gmail của riêng bạn (có nút Copy link nếu dùng nhiều profile Chrome).</p>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <h4>Bật lịch chạy ngầm</h4>
+        <p>Bật lịch <strong>VSS 30 phút</strong> ở Tab 3 rồi bấm <strong>Thoát Tool</strong> — lịch ngầm tự chạy kể cả sau khi khởi động lại máy.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="tabs">
+    <h2 class="sec-title">🧭 Hướng dẫn nhanh 5 Tab trong giao diện điều khiển</h2>
+    <p class="sec-sub">Thực hiện lần lượt từ Tab 1 đến Tab 4 ở máy đang dùng; dùng Tab 5 khi cài lại Windows hoặc đổi máy.</p>
+
+    <div class="tab-list">
+      <div class="tab-row">
+        <div class="tab-badge">TAB 1</div>
+        <div>
+          <h4>Dời ổ (NTFS Junction)</h4>
+          <p>Chọn phân vùng NTFS còn trống nhiều (như ổ <code>D:</code> hoặc <code>E:</code>) rồi bấm di chuyển. Sau khi mở lại Zalo PC thấy tin nhắn đầy đủ, bạn có thể xóa thư mục <code>ZaloPC_bak_...</code> trong <code>%LOCALAPPDATA%</code> để lấy lại dung lượng ổ <code>C:</code>.</p>
+        </div>
+      </div>
+
+      <div class="tab-row">
+        <div class="tab-badge">TAB 2</div>
+        <div>
+          <h4>Tài khoản Google Drive cá nhân</h4>
+          <p>Bấm <strong>Tải rclone.exe</strong> → chọn mức quyền truy cập (<code>drive</code> hoặc <code>drive.file</code>) → bấm <strong>Đăng nhập Google Drive</strong>. Giao diện hiển thị rõ Gmail, thanh dung lượng còn trống, nút <strong>Đăng xuất / Đổi tài khoản</strong> và cửa sổ <strong>📂 Chọn trên Drive</strong>.</p>
+        </div>
+      </div>
+
+      <div class="tab-row">
+        <div class="tab-badge">TAB 3</div>
+        <div>
+          <h4>Lịch VSS, Tự dọn _Versions &amp; Lọc rác</h4>
+          <p>Chọn chu kỳ (mặc định <strong>30 phút</strong>), thời gian tự xóa bản cũ trong <code>_Versions</code> (mặc định <strong>7 ngày</strong>), bật đồng bộ kèm <code>Zalo Received Files</code> rồi bấm <strong>Lưu &amp; Bật lịch VSS tự động</strong>.</p>
+        </div>
+      </div>
+
+      <div class="tab-row">
+        <div class="tab-badge">TAB 4</div>
+        <div>
+          <h4>Đồng bộ &amp; Nhật ký</h4>
+          <p>Bấm <strong>Chụp VSS, Đồng bộ &amp; Dọn _Versions ngay</strong> để chạy lần đầu và theo dõi log chạy thực tế. Sau khi xong, bạn có thể bấm <strong>Thoát Tool</strong> (hoặc server tự tắt sau 20 phút nhàn rỗi).</p>
+        </div>
+      </div>
+
+      <div class="tab-row">
+        <div class="tab-badge purple">TAB 5</div>
+        <div>
+          <h4>Khôi phục từ Drive (Restore 1-Click)</h4>
+          <p>Khi cài mới Windows: cài Zalo PC xong, vào Tab 2 đăng nhập Drive rồi qua Tab 5 bấm <strong>📂 Chọn trên Drive</strong> → <strong>Kiểm tra bản sao lưu</strong> → chọn ổ NTFS đích → bấm <strong>1-Click Khôi phục</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <h2 class="sec-title">🔒 Kiến trúc bảo mật v1.4 Hardened</h2>
+    <div class="callout">
+      <h4>4 lớp bảo vệ tích hợp sẵn chống xâm nhập &amp; lộ token</h4>
+      <ul>
+        <li><strong>Chống CSRF &amp; DNS Rebinding:</strong> Mọi lệnh gọi API tới <code>localhost:18950</code> đều bắt buộc gửi kèm <code>X-ZaloSync-Token</code> ngẫu nhiên 256-bit theo phiên và kiểm tra chặt <code>Host</code> / <code>Origin</code>.</li>
+        <li><strong>Chống Command Injection:</strong> Kiểm duyệt chặt tên thư mục, ổ đĩa, đường dẫn Drive (cấm ký tự điều khiển &amp; metacharacters) và tạo/xóa NTFS Junction trực tiếp bằng PowerShell/.NET thay vì <code>cmd.exe</code>.</li>
+        <li><strong>Khóa cứng quyền NTFS bằng <code>icacls</code> (chống đọc trộm <code>rclone.conf</code> &amp; tráo file tạm):</strong> Toàn bộ <code>C:\ProgramData\ZaloSyncPro</code> (bao gồm file tạm của Launcher và mã xác thực Drive) được gỡ thừa kế quyền, chỉ cho phép <code>SYSTEM</code> và <code>Administrators</code> truy cập.</li>
+        <li><strong>Tự động đóng cổng khi nhàn rỗi:</strong> Máy chủ web cục bộ tự thoát sau <strong>20 phút</strong> không có thao tác để thu hẹp tối đa bề mặt tấn công.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="container">
+    <p><strong>ZaloSync Pro AIO v1.4 Hardened</strong> — Phát triển bởi Nguyễn Hà Thái Trọng</p>
+    <p style="margin-top:6px; font-size:12.5px;">Mã nguồn mở phục vụ cộng đồng • Chạy cục bộ 100% trên Windows PowerShell</p>
+  </div>
+</footer>
+
+<script>
+  const defaultOwner = "trongnguyen2022";
+  const defaultRepo = "ZaloSync-Pro";
+  let owner = defaultOwner;
+  let repo = defaultRepo;
+  let baseDir = `https://${defaultOwner}.github.io/${defaultRepo}/`;
+
+  if (window.location.protocol.startsWith("http")) {
+    const cleanHref = window.location.href.split("#")[0].split("?")[0];
+    baseDir = cleanHref.endsWith("/") ? cleanHref : cleanHref.substring(0, cleanHref.lastIndexOf("/") + 1);
+
+    if (window.location.hostname.endsWith(".github.io")) {
+      owner = window.location.hostname.replace(".github.io", "");
+      const segs = window.location.pathname.split("/").filter(Boolean);
+      if (segs.length > 0) repo = segs[0];
+    }
+  }
+
+  const ps1Url = baseDir + "ZaloSync_AIO.ps1";
+  const batUrl = baseDir + "ZaloSync_Launcher.bat";
+  const releasesPage = `https://github.com/${owner}/${repo}/releases`;
+  const exeUrl = `${releasesPage}/latest/download/ZaloSync_Launcher.exe`;
+
+  const commands = {
+    std: `irm ${ps1Url} | iex`,
+    tls: `[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; irm ${ps1Url} | iex`
+  };
+
+  let currentMode = "std";
+
+  function renderLinks() {
+    document.getElementById("cmd-text").textContent = commands[currentMode];
+    document.getElementById("btn-dl-exe").href = exeUrl;
+    document.getElementById("btn-dl-bat").href = batUrl;
+    document.getElementById("btn-dl-ps1").href = ps1Url;
+    document.getElementById("btn-releases").href = releasesPage;
+  }
+
+  function setCmdMode(mode) {
+    currentMode = mode;
+    document.getElementById("mode-std").classList.toggle("active", mode === "std");
+    document.getElementById("mode-tls").classList.toggle("active", mode === "tls");
+    renderLinks();
+  }
+
+  async function copyCommand() {
+    const text = commands[currentMode];
+    const btn = document.getElementById("btn-copy");
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      btn.textContent = "✅ Đã Copy lệnh!";
+      btn.classList.add("btn-copied");
+      setTimeout(() => {
+        btn.textContent = "📋 Copy lệnh";
+        btn.classList.remove("btn-copied");
+      }, 2200);
+    } catch (err) {
+      alert("Không thể copy tự động. Hãy bôi đen khung lệnh và nhấn Ctrl + C.");
+    }
+  }
+
+  renderLinks();
+</script>
+
+</body>
+</html>
